@@ -3,6 +3,7 @@ import { ok, type Result } from '@/lib/types';
 import { toCommentVideoData } from '@/lib/utils';
 import type { NvCommentItem, Threads } from '@/types/api';
 import type { CommentVideoData } from '@/types/comments';
+import { matchesCommentSource } from '../commentSource';
 import { createNgFilter, normalizeNgList } from './ngFilters';
 import { createCommentService } from './service';
 import type { CommentManager, CommentManagerDependencies } from './types';
@@ -43,19 +44,27 @@ export const getComments = async (
 
 export const getPlaying = (manager: CommentManager): CommentVideoData[] => manager.playing.map(clone);
 
-export const getThreads = (manager: CommentManager): Threads =>
-  manager.playing.flatMap((video) => video.threads.map(clone));
+export const getThreads = (manager: CommentManager): Threads => {
+  const officialComments = new Set<string>();
+  const dAnimeComments = new Set<string>();
+  return manager.playing.flatMap(({ videoData, threads }) => {
+    if (!matchesCommentSource(videoData, 'official-and-danime')) return clone(threads);
+
+    const isDAnime = matchesCommentSource(videoData, 'danime-channel');
+    const sourceComments = isDAnime ? dAnimeComments : officialComments;
+    const otherComments = isDAnime ? officialComments : dAnimeComments;
+    return filterThreadComments(threads, ({ userId, body, postedAt, vposMs }) => {
+      if (!userId) return false;
+      const key = JSON.stringify([userId, body, postedAt, vposMs]);
+      if (otherComments.has(key)) return true;
+      sourceComments.add(key);
+      return false;
+    });
+  });
+};
 
 export const addPlayingVideo = (manager: CommentManager, video: CommentVideoData): CommentManager => {
-  const seenComments = new Set<string>();
-  const threads = filterThreadComments(video.threads, ({ userId, body }) => {
-    if (!userId) return false;
-    const key = JSON.stringify([userId, body]);
-    if (seenComments.has(key)) return true;
-    seenComments.add(key);
-    return false;
-  });
-  const updated = { date: manager.now(), threads, videoData: clone(video.videoData) };
+  const updated = clone({ ...video, date: manager.now() });
   const index = manager.playing.findIndex((item) => item.videoData.contentId === updated.videoData.contentId);
   if (index >= 0) {
     const copy = [...manager.playing];

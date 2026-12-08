@@ -27,12 +27,14 @@ export const toCommentVideoList = (snapshot: SnapShotResponse): CommentVideoData
 export const toCommentVideoData = (videoData: SuccessfulResponseData<VideoData>): CommentVideoData['videoData'] => {
   const { video, channel } = videoData.response;
   const owner = videoData.metadata?.jsonLd?.owner;
-  const channelId = owner?.type === 'channel' ? owner.id : channel?.id;
+  const channelKey = owner?.type === 'channel' ? owner.id : channel?.id;
+  const channelId = Number(channelKey?.replace(/^ch/, '')) || undefined;
   return {
+    channelId,
     commentCounter: video.count.comment,
     contentId: video.id,
     description: video.description,
-    isDAnime: isDAnimeChannel(Number(channelId?.replace(/^ch/, ''))),
+    isDAnime: isDAnimeChannel(channelId ?? 0),
     lengthSeconds: video.duration,
     thumbnailUrl: video.thumbnail.url ?? video.thumbnail.normal ?? '',
     title: video.title,
