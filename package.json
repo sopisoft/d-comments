@@ -1,7 +1,7 @@
 {
   "name": "d-comments",
   "displayName": "d-anime comments viewer",
-  "version": "2026.12.08",
+  "version": "2026.12.09",
   "private": true,
   "description": "dアニメストアでニコニコ動画のコメントを表示するブラウザ拡張機能",
   "license": "GPL-3.0",
