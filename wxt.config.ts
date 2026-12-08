@@ -13,6 +13,8 @@ export default defineConfig({
     name: pkg.displayName,
     short_name: pkg.name,
     author: pkg.author,
+    version: pkg.version.split(".").map(Number).join("."),
+    version_name: pkg.version,
     icons: {
       16: '/icon/16.png',
       32: '/icon/32.png',
