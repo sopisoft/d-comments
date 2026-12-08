@@ -47,7 +47,15 @@ export const getThreads = (manager: CommentManager): Threads =>
   manager.playing.flatMap((video) => video.threads.map(clone));
 
 export const addPlayingVideo = (manager: CommentManager, video: CommentVideoData): CommentManager => {
-  const updated = clone({ ...video, date: manager.now() });
+  const seenComments = new Set<string>();
+  const threads = filterThreadComments(video.threads, ({ userId, body }) => {
+    if (!userId) return false;
+    const key = JSON.stringify([userId, body]);
+    if (seenComments.has(key)) return true;
+    seenComments.add(key);
+    return false;
+  });
+  const updated = { date: manager.now(), threads, videoData: clone(video.videoData) };
   const index = manager.playing.findIndex((item) => item.videoData.contentId === updated.videoData.contentId);
   if (index >= 0) {
     const copy = [...manager.playing];
