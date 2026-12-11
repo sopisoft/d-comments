@@ -1,4 +1,4 @@
-import { DANIME_NICO_CHANNEL_ID, type NicoCandidate } from './videoMatching';
+import { DANIME_NICO_CHANNEL_ID, type MatchedCandidate } from './videoMatching';
 
 export type CommentSourcePolicy = 'general' | 'official-channel' | 'danime-channel' | 'official-and-danime';
 
@@ -9,16 +9,24 @@ export const matchesCommentSource = (video: { channelId?: number | null }, polic
   return Boolean(video.channelId);
 };
 
-export const selectCommentSources = (candidates: NicoCandidate[], policy: CommentSourcePolicy): NicoCandidate[] => {
-  const sorted = candidates
-    .filter((candidate) => matchesCommentSource(candidate, policy))
-    .sort((a, b) => b.commentCounter - a.commentCounter);
+export const selectCommentSources = (
+  candidates: Iterable<MatchedCandidate>,
+  policy: CommentSourcePolicy
+): MatchedCandidate[] => {
+  const sorted = [...candidates]
+    .filter(({ video }) => matchesCommentSource(video, policy))
+    .sort(
+      (a, b) =>
+        Number(b.match.sameEpisode) - Number(a.match.sameEpisode) ||
+        Number(b.match.sameSubtitle) - Number(a.match.sameSubtitle) ||
+        b.video.commentCounter - a.video.commentCounter
+    );
   const selected =
     policy === 'official-and-danime'
       ? [
-          sorted.find((candidate) => matchesCommentSource(candidate, 'official-channel')),
-          sorted.find((candidate) => matchesCommentSource(candidate, 'danime-channel')),
+          sorted.find(({ video }) => matchesCommentSource(video, 'official-channel')),
+          sorted.find(({ video }) => matchesCommentSource(video, 'danime-channel')),
         ]
       : [sorted[0]];
-  return selected.filter((candidate): candidate is NicoCandidate => candidate !== undefined);
+  return selected.filter((candidate) => candidate !== undefined);
 };

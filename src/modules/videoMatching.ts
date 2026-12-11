@@ -1,15 +1,9 @@
 import type { CommentVideoData } from '@/types/comments';
+import { getEpisodeNumbers } from './episodeNumber';
 import { type EpisodeIdentity, normalizeText } from './search';
 
 export const DANIME_NICO_CHANNEL_ID = 2632720;
 export type NicoCandidate = CommentVideoData['videoData'];
-
-export const parseEpisodeNumber = (value: string): number | undefined => {
-  const text = normalizeText(value);
-  const match = text.match(/(?:#\s*|Episode\s+)(\d+(?:\.\d+)?)(?![\d.])(?:\s*話)?|(?<![\d.])(\d+(?:\.\d+)?)\s*話/i);
-  const number = match?.[1] ?? match?.[2] ?? (/^\d+(?:\.\d+)?$/.test(text) ? text : undefined);
-  return number === undefined ? undefined : Number(number);
-};
 
 const bigrams = (value: string): Set<string> => {
   const text = normalizeText(value).toLowerCase();
@@ -39,32 +33,32 @@ const titleSimilarity = (part: string, title: string): number => {
   return best;
 };
 
-type MatchResult = { compatible: boolean; sameEpisode: boolean; workTitle: number; subtitle: number };
+type MatchResult = {
+  compatible: boolean;
+  sameEpisode: boolean;
+  sameSubtitle: boolean;
+  workTitle: number;
+  subtitle: number;
+};
+
+export type MatchedCandidate = { video: NicoCandidate; match: MatchResult };
 
 // 作品名・話数・副題などからdアニメとニコニコの動画が同一のエピソードかどうかを判定する
 export const matchEpisodeCandidate = (
   episode: EpisodeIdentity,
   candidate: NicoCandidate,
-  knownChannelId?: number
+  knownChannelId?: number,
+  inferredNumber?: number
 ): MatchResult => {
-  const expected = parseEpisodeNumber(episode.partDispNumber);
-  const actual = parseEpisodeNumber(candidate.title);
+  const { expected, actual = inferredNumber } = getEpisodeNumbers(episode, candidate.title);
   const sameEpisode = expected !== undefined && actual !== undefined && expected === actual;
   const conflict = expected !== undefined && actual !== undefined && expected !== actual;
   const workTitle = titleSimilarity(episode.workTitle, candidate.title);
   const subtitle = titleSimilarity(episode.partTitle, candidate.title);
+  const sameSubtitle = subtitle >= 0.8;
   const knownChannel = candidate.channelId !== DANIME_NICO_CHANNEL_ID && candidate.channelId === knownChannelId ? 1 : 0;
   const workMatches = knownChannel === 1 || workTitle >= 0.8 || (workTitle >= 0.55 && subtitle >= 0.8);
-  const episodeMatches = sameEpisode || (subtitle >= 0.8 && normalizeText(episode.partTitle).length >= 4);
+  const episodeMatches = sameEpisode || (sameSubtitle && normalizeText(episode.partTitle).length >= 4);
   const compatible = !conflict && workMatches && episodeMatches;
-  return { compatible, sameEpisode, workTitle, subtitle };
+  return { compatible, sameEpisode, sameSubtitle, workTitle, subtitle };
 };
-
-export const rankCompatibleCandidates = (
-  episode: EpisodeIdentity,
-  candidates: Iterable<NicoCandidate>,
-  knownChannelId?: number
-): NicoCandidate[] =>
-  [...candidates]
-    .filter((candidate) => matchEpisodeCandidate(episode, candidate, knownChannelId).compatible)
-    .sort((a, b) => b.commentCounter - a.commentCounter);

@@ -6,7 +6,6 @@ import { logger } from '@/lib/logger';
 import { andThenAsync, err, ok, unwrap } from '@/lib/types';
 import { onMessage, requestMessageResult } from '@/messaging/runtime';
 import { createCommentManager, getComments } from '@/modules/comments/manager';
-import { selectCommentSources } from '@/modules/commentSource';
 import { searchEpisodeCandidates } from '@/modules/episodeSearch';
 import { getWorkChannel, resolveWorkChannel, saveWorkChannel } from '@/modules/workChannels';
 import type { Threads } from '@/types/api';
@@ -138,12 +137,12 @@ export default defineContentScript({
         knownChannel?.channelId,
         policy
       );
-      return andThenAsync(searchRes, async (videos) => {
-        const mapping = resolveWorkChannel(episode, videos, knownChannel);
+      return andThenAsync(searchRes, async ({ candidates, selected }) => {
+        const mapping = resolveWorkChannel(episode, candidates, knownChannel);
         if (mapping && mapping !== knownChannel) await saveWorkChannel(episode.workTitle, mapping);
         let playing: CommentVideoData[] = [];
         let lastError: Error | undefined;
-        for (const video of selectCommentSources(videos, policy)) {
+        for (const video of selected) {
           const result = await getComments(commentManager, video.contentId);
           if (!result.ok) {
             lastError = result.error;
