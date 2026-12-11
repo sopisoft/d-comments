@@ -1,4 +1,4 @@
-import { Badge, Card, Group, Stack, Text } from '@mantine/core';
+import { Badge, Card, Group, Stack, Text, VisuallyHidden } from '@mantine/core';
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
 import { ui } from '@/config/theme';
@@ -91,7 +91,6 @@ export const CommentCardView = ({
     <Card
       component="button"
       type="button"
-      aria-label={`コメント: ${comment.body}`}
       padding="xs"
       radius={0}
       onClick={onClick}
@@ -99,6 +98,7 @@ export const CommentCardView = ({
       onMouseLeave={onMouseLeave}
       style={style}
     >
+      <VisuallyHidden>コメント: </VisuallyHidden>
       <Group gap="xs" wrap="nowrap" align="flex-start">
         <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
           <Text

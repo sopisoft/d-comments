@@ -1,4 +1,4 @@
-import type { Options, V1Thread } from '@xpadev-net/niconicomments';
+import type { Options } from '@xpadev-net/niconicomments';
 import NiconiComments from '@xpadev-net/niconicomments';
 import { getConfig, watchConfig } from '@/config/storage';
 import type { Result } from '@/lib/types';
@@ -40,7 +40,12 @@ export const createNiconiRenderer = async (): Promise<Result<RendererController,
 
   let offsetMs = initialOffset;
   let isVisible = initialVisibility;
-  const options: Options = { format: 'v1', keepCA: true, scale: Math.max(initialScale / 100, 0) };
+  const options: Options = {
+    format: 'v1',
+    keepCA: true,
+    scale: Math.max(initialScale / 100, 0),
+    enableCustomCommands: true,
+  };
   const clampFps = (value: number) => Math.min(120, Math.max(15, Math.round(Number.isFinite(value) ? value : 60)));
   let frameIntervalMs = 1000 / clampFps(initialFps);
   let lastDrawAt = performance.now();
@@ -50,7 +55,6 @@ export const createNiconiRenderer = async (): Promise<Result<RendererController,
   overlay.style.display = isVisible ? 'block' : 'none';
 
   let renderer: NiconiComments | null = null;
-  let rendererReady = false;
   let rafId: number | null = null;
   let currentThreads: Threads = [];
   let disposed = false;
@@ -59,54 +63,63 @@ export const createNiconiRenderer = async (): Promise<Result<RendererController,
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;
   };
-  const startLoop = () => {
-    if (rafId === null) rafId = requestAnimationFrame(tick);
+
+  const draw = (currentVideo: HTMLVideoElement) => {
+    const vpos = Math.max(0, Math.floor((currentVideo.currentTime * 1000 + offsetMs) / 10));
+    return renderer?.drawCanvas(vpos) ?? false;
   };
 
-  const tick = (): number => {
-    if (disposed) return 0;
-    if (!renderer) {
-      rafId = requestAnimationFrame(tick);
-      return 0;
-    }
-    const videoNow = queryVideoElement();
-    if (!videoNow) {
-      rafId = requestAnimationFrame(tick);
-      return 0;
-    }
-    const now = performance.now();
-    if (now - lastDrawAt < frameIntervalMs) {
-      rafId = requestAnimationFrame(tick);
-      return 0;
-    }
-    lastDrawAt = now;
-    if (!canvas.isConnected) {
-      stopLoop();
-      return 0;
-    }
-    if (rendererReady && renderer) {
-      const vpos = Math.max(0, Math.floor((videoNow.currentTime * 1000 + offsetMs) / 10));
-      (renderer as unknown as { drawCanvas: (frame: number) => void }).drawCanvas(vpos);
+  const canAnimate = (currentVideo: HTMLVideoElement | null): currentVideo is HTMLVideoElement =>
+    Boolean(
+      renderer && canvas.isConnected && currentVideo && !currentVideo.paused && !currentVideo.ended && !document.hidden
+    );
+
+  const tick = (now: number) => {
+    rafId = null;
+    const currentVideo = queryVideoElement();
+    if (!canAnimate(currentVideo)) return;
+    if (now - lastDrawAt >= frameIntervalMs) {
+      lastDrawAt = now;
+      draw(currentVideo);
     }
     rafId = requestAnimationFrame(tick);
-    return 1;
   };
+
+  const syncPlayback = () => {
+    const currentVideo = queryVideoElement();
+    if (currentVideo && !document.hidden) draw(currentVideo);
+    if (!canAnimate(currentVideo)) stopLoop();
+    else if (rafId === null) rafId = requestAnimationFrame(tick);
+  };
+
+  const events = new AbortController();
+  const eventOptions = { capture: true, signal: events.signal };
+  for (const name of ['play', 'pause', 'seeked', 'ended']) {
+    document.addEventListener(
+      name,
+      (event) => {
+        if (event.target === queryVideoElement()) syncPlayback();
+      },
+      eventOptions
+    );
+  }
+  document.addEventListener('visibilitychange', syncPlayback, eventOptions);
 
   const clearRenderer = () => {
     stopLoop();
-    if (renderer) renderer.clear();
+    renderer?.clear();
+    renderer?.destroy();
     renderer = null;
-    rendererReady = false;
   };
 
   const rebuild = () => {
     if (!isVisible || currentThreads.length === 0) return clearRenderer();
     clearRenderer();
     if (!canvas.isConnected) return;
-    renderer = new NiconiComments(canvas, currentThreads as V1Thread[], options);
-    rendererReady = true;
+    const canvasRenderer = new NiconiComments.internal.renderer.CanvasRenderer(canvas);
+    renderer = new NiconiComments(canvasRenderer, currentThreads, options);
     lastDrawAt = performance.now();
-    startLoop();
+    syncPlayback();
   };
 
   const applyVisibility = (visible: boolean) => {
@@ -142,6 +155,7 @@ export const createNiconiRenderer = async (): Promise<Result<RendererController,
   stops.push(
     watchConfig('comment_timing_offset', (value) => {
       offsetMs = value;
+      syncPlayback();
     })
   );
 
@@ -154,6 +168,7 @@ export const createNiconiRenderer = async (): Promise<Result<RendererController,
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    events.abort();
     clearRenderer();
     for (const stop of stops) stop();
     canvas.style.display = 'none';

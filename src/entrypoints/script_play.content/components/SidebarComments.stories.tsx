@@ -70,7 +70,7 @@ export const Default: Story = {
     await expect(canvas.getByText('コメント 1')).toBeVisible();
     await expect(canvas.getByText(/コメント:\s*50/)).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'コメント: コメント 2' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^コメント: コメント 2\s/ }));
     await expect(within(document.body).getByRole('dialog')).toBeVisible();
     await expect(canvas.getByText(/No\.2/)).toBeVisible();
 

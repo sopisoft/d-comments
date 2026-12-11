@@ -85,10 +85,10 @@ const withExtensionTheme: Decorator = (Story, context) => {
 };
 
 const preview: Preview = {
+  initialGlobals: { theme: 'auto' },
   globalTypes: {
     theme: {
       description: '表示テーマ',
-      defaultValue: 'auto',
       toolbar: { icon: 'paintbrush', items: ['light', 'dark', 'auto'] },
     },
   },
