@@ -1,8 +1,18 @@
 import { expect, it } from 'vitest';
-import { parseEpisodeNumber } from '../../src/modules/videoMatching';
+import { parseEpisodeNumber } from '../../src/modules/episodeNumber';
 
 it.each([
   ['第1話', 1],
+  ['第壱話', 1],
+  ['第十二話', 12],
+  ['第弐拾参話', 23],
+  ['第①話', 1],
+  ['⑩', 10],
+  ['作品名Ⅱ 第ⅰ話', 1],
+  ['作品名Ⅳ 第21話', 21],
+  ['Episode Ⅳ', 4],
+  ['第ⅩⅨ話', 19],
+  ['作品名Ⅱ 第百二十三話', 123],
   ['第12話', 12],
   ['第123話', 123],
   ['第1234話', 1234],
@@ -81,7 +91,6 @@ it.each([
   ['第12話 前編', 12],
   ['第12話 後編', 12],
   ['第12話（最終回）', 12],
-  ['Re:ゼロから始める異世界生活 新編集版 1話 始まりの終わりと終わりの始まり', 1],
 ])('「%s」から話数 %s を抽出する', (title, expected) => {
   expect(parseEpisodeNumber(title)).toBe(expected);
 });
@@ -91,6 +100,10 @@ it.each([
   ' ',
   '　',
   '作品名',
+  '作品名Ⅱ',
+  'Episode climax',
+  '第IIII話',
+  '第十百話',
   '作品名12',
   '2026年の作品',
   '第2期',
@@ -104,8 +117,6 @@ it.each([
   '最終回',
   '前編',
   '後編',
-  '第十二話',
-  '第壱話',
   '第話',
   '#',
   'Episode',

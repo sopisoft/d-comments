@@ -9,7 +9,7 @@ export type EpisodeIdentity = {
 };
 
 export const buildEpisodeSearchQueries = (episode: EpisodeIdentity): string[] => {
-  const queries = [episode.workTitle, `${episode.workTitle} ${episode.partDispNumber}`];
+  const queries = [`${episode.workTitle} ${episode.partDispNumber}`, episode.workTitle];
   if (episode.partTitle.trim()) queries.push(episode.partTitle, `${episode.partDispNumber} ${episode.partTitle}`);
   return [...new Set(queries.map(normalizeText).filter(Boolean))];
 };
